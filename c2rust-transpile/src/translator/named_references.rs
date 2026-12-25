@@ -97,17 +97,15 @@ impl<'c> Translation<'c> {
     fn name_reference(
         &self,
         ctx: ExprContext,
-        reference: CExprId,
+        reference_id: CExprId,
         uses_read: bool,
     ) -> TranslationResult<WithStmts<NamedReference<Option<Box<Expr>>>>> {
-        let reference_ty = self
-            .ast_context
-            .index(reference)
+        let reference_ty = self.ast_context[reference_id]
             .kind
             .get_qual_type()
             .ok_or_else(|| format_err!("bad reference type"))?;
         let read = |write| self.read(reference_ty, write);
-        let reference = self.convert_expr(ctx.used(), reference, Some(reference_ty))?;
+        let reference = self.convert_expr(ctx.used(), reference_id, Some(reference_ty))?;
         reference.and_then(|reference| {
             if !uses_read && is_lvalue(&reference) {
                 Ok(WithStmts::new_val(NamedReference {
@@ -124,15 +122,30 @@ impl<'c> Translation<'c> {
 
                 let ptr_name = self.renamer.borrow_mut().fresh();
 
-                // let ref mut p = lhs;
-                let compute_ref = mk().local_stmt(Box::new(mk().local(
-                    mk().mutbl().ident_ref_pat(&ptr_name),
-                    None,
-                    Some(reference),
-                )));
-
                 let write =
                     mk().unary_expr(UnOp::Deref(Default::default()), mk().ident_expr(&ptr_name));
+                let (_, kind) = self.ast_context.resolve_expr(reference_id);
+                let (pat, init, write) = match (kind, *reference) {
+                    (CExprKind::Member(_, _, decl, ..), Expr::Field(mut field))
+                        if self
+                            .ast_context
+                            .is_packed_struct_decl(self.ast_context.parents[decl]) =>
+                    {
+                        // Evaluate the base once without borrowing a potentially unaligned field.
+                        let base = mem::replace(&mut field.base, mk().paren_expr(write));
+                        let ptr = match unparen(&base) {
+                            Expr::Unary(ExprUnary {
+                                op: UnOp::Deref(_),
+                                expr,
+                                ..
+                            }) => expr.clone(),
+                            _ => syn::parse_quote!(::core::ptr::addr_of_mut!(#base)),
+                        };
+                        (mk().ident_pat(&ptr_name), ptr, Box::new(Expr::Field(field)))
+                    }
+                    (_, expr) => (mk().mutbl().ident_ref_pat(&ptr_name), Box::new(expr), write),
+                };
+                let compute_ref = mk().local_stmt(Box::new(mk().local(pat, None, Some(init))));
 
                 Ok(WithStmts::new(
                     vec![compute_ref],

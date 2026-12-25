@@ -72,12 +72,14 @@ impl<'c> Translation<'c> {
         mk().cast_expr(value, target_ty)
     }
 
-    /// Return whether the literal can be directly translated as this type. This does not check
-    /// that the literal fits into the type's range of values (as doing so is in general dependent
-    /// on the target platform), just that it is the appropriate kind for the type.
+    /// Return whether the literal can be directly translated as this type.
     pub fn literal_kind_matches_ty(&self, lit: &CLiteral, ty: CQualTypeId) -> bool {
         let ty_kind = &self.ast_context.resolve_type(ty.ctype).kind;
         match *lit {
+            // Keep the original type before casting a large integer to a signed int.
+            CLiteral::Integer(val, _) if matches!(ty_kind, CTypeKind::Int | CTypeKind::Int32) => {
+                val <= i32::MAX as u64
+            }
             CLiteral::Integer(..) if ty_kind.is_integral_type() && !ty_kind.is_bool() => true,
             // `convert_literal` always casts these to i32.
             CLiteral::Character(..) => matches!(ty_kind, CTypeKind::Int32),

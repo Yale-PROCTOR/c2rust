@@ -2,6 +2,8 @@
 
 static char simple[] = "mystring";
 static char *foo = "mystring";
+static const char *defaults[] = {0};
+char **aliases = (char **)defaults;
 
 void entry(void) {
     int arr[1][1] = { 1 };

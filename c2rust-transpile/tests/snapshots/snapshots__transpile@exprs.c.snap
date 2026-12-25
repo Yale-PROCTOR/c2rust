@@ -13,11 +13,18 @@ input_file: c2rust-transpile/tests/snapshots/exprs.c
 )]
 extern "C" {
     fn puts(str: *const core::ffi::c_char) -> core::ffi::c_int;
+    fn take_int(_: core::ffi::c_int);
 }
 pub type C2RustUnnamed = core::ffi::c_uint;
 pub const C: C2RustUnnamed = 2;
 pub const B: C2RustUnnamed = 1;
 pub const A: C2RustUnnamed = 0;
+#[derive(Copy, Clone)]
+#[repr(C, packed)]
+pub struct counter {
+    pub tag: core::ffi::c_char,
+    pub value: core::ffi::c_uint,
+}
 unsafe extern "C" fn side_effect() -> core::ffi::c_int {
     puts(b"the return of side effect\0" as *const u8 as *const core::ffi::c_char);
     return 10 as core::ffi::c_int;
@@ -56,4 +63,13 @@ pub unsafe extern "C" fn unary_with_side_effect() {
 #[no_mangle]
 pub unsafe extern "C" fn compound_literal() {
     let mut i: core::ffi::c_int = B as core::ffi::c_int;
+}
+#[no_mangle]
+pub unsafe extern "C" fn unsigned_to_signed() {
+    take_int(0x80000000 as core::ffi::c_uint as core::ffi::c_int);
+}
+#[no_mangle]
+pub unsafe extern "C" fn increment(mut counters: *mut counter) {
+    let fresh0 = counters.offset(side_effect() as isize);
+    (*fresh0).value = ((*fresh0).value).wrapping_add(1 as core::ffi::c_uint);
 }

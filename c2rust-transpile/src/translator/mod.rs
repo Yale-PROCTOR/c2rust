@@ -4629,27 +4629,14 @@ impl<'c> Translation<'c> {
 
                             let call = val.map(|x| mk().method_call_expr(x, method, vec![]));
 
-                            // If the target pointee type is different from the source element type,
-                            // then we need to cast the ptr type as well.
-                            let call = match source_ty_kind.element_ty() {
-                                None => call,
-                                Some(source_element_ty) if source_element_ty == pointee.ctype => {
-                                    call
-                                }
-                                Some(_) => {
-                                    let target_ty = self.convert_type(target_cty.ctype)?;
-                                    call.map(|ptr| mk().cast_expr(ptr, target_ty))
-                                }
-                            };
-
-                            // Static arrays can now use as_ptr. Can also cast that const ptr to a
-                            // mutable pointer as we do here:
-                            if ctx.is_static && !is_const {
-                                return Ok(call.map(|val| {
-                                    let inferred_type = mk().infer_ty();
-                                    let ptr_type = mk().mutbl().ptr_ty(inferred_type);
-                                    mk().cast_expr(val, ptr_type)
-                                }));
+                            // A subsequent cast can leave the pointee of `as *mut _` ambiguous.
+                            let different_element = matches!(
+                                source_ty_kind.element_ty(),
+                                Some(ty) if ty != pointee.ctype
+                            );
+                            if different_element || (ctx.is_static && !is_const) {
+                                let target_ty = self.convert_type(target_cty.ctype)?;
+                                return Ok(call.map(|ptr| mk().cast_expr(ptr, target_ty)));
                             }
 
                             Ok(call)

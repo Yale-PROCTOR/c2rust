@@ -38,6 +38,10 @@ static mut simple: [core::ffi::c_char; 9] =
     unsafe { ::core::mem::transmute::<[u8; 9], [core::ffi::c_char; 9]>(*b"mystring\0") };
 static mut foo: *mut core::ffi::c_char =
     b"mystring\0" as *const u8 as *const core::ffi::c_char as *mut core::ffi::c_char;
+static mut defaults: [*const core::ffi::c_char; 1] = [0 as *const core::ffi::c_char];
+#[no_mangle]
+pub static mut aliases: *mut *mut core::ffi::c_char =
+    unsafe { defaults.as_ptr() as *mut *const core::ffi::c_char as *mut *mut core::ffi::c_char };
 #[no_mangle]
 pub unsafe extern "C" fn entry() {
     let mut arr: [[core::ffi::c_int; 1]; 1] = [[1 as core::ffi::c_int]];

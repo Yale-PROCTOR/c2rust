@@ -38,3 +38,18 @@ void compound_literal(){
     /// https://github.com/immunant/c2rust/issues/1234
     int i = (enum {A, B, C}){1};
 }
+
+void take_int(int);
+
+void unsigned_to_signed(void) {
+    take_int(0x80000000u);
+}
+
+struct __attribute__((packed)) counter {
+    char tag;
+    unsigned value;
+};
+
+void increment(struct counter *counters) {
+    counters[side_effect()].value += 1;
+}
