@@ -1011,9 +1011,18 @@ impl ConversionContext {
                     let decls = node
                         .children
                         .iter()
-                        .map(|decl| {
+                        .filter_map(|decl| {
                             let decl_id = decl.expect("Decl not found in decl-statement");
-                            self.visit_decl(decl_id)
+                            let id = self.visit_decl(decl_id);
+                            // Clang shares one canonical function declaration across blocks.
+                            // Emit it at module scope so every reference can use the same name.
+                            match untyped_context.ast_nodes.get(&decl_id) {
+                                Some(d) if d.tag == ASTEntryTag::TagFunctionDecl => {
+                                    self.typed_context.c_decls_top.push(id);
+                                    None
+                                }
+                                _ => Some(id),
+                            }
                         })
                         .collect();
 
